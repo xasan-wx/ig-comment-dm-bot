@@ -10,7 +10,10 @@ export const config = {
   ownerTelegramId: (env.OWNER_TELEGRAM_ID || '').trim(),
   adminPassword: (env.ADMIN_PASSWORD || '').trim(),
   databaseUrl: (env.DATABASE_URL || '').trim(),
-  dataDir: (env.DATA_DIR || './data').trim(),
+  dataDir: (env.DATA_DIR || (env.VERCEL ? '/tmp/data' : './data')).trim(),
+  // Vercel'da doimiy jarayon yo'q: Telegram webhook rejimida ishlaydi
+  isServerless: Boolean(env.VERCEL),
+  telegramApiBase: (env.TELEGRAM_API_BASE || 'https://api.telegram.org').trim(),
 };
 
 export const DEFAULT_SETTINGS = {

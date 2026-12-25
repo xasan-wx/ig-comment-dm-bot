@@ -12,6 +12,7 @@ async function createPgBackend() {
   const { default: pg } = await import('pg');
   const pool = new pg.Pool({
     connectionString: config.databaseUrl,
+    max: config.isServerless ? 2 : 10,
     ssl: /localhost|127\.0\.0\.1|\.railway\.internal/.test(config.databaseUrl) ? false : { rejectUnauthorized: false },
   });
   await pool.query(`
@@ -104,10 +105,33 @@ function createFileBackend() {
   };
 }
 
-export async function initStore() {
-  backend = config.databaseUrl ? await createPgBackend() : createFileBackend();
-  console.log(`[store] saqlash: ${backend.name}`);
-  if (!(await backend.get('settings'))) await backend.set('settings', DEFAULT_SETTINGS);
+let initPromise;
+export function initStore() {
+  if (!initPromise) {
+    initPromise = (async () => {
+      backend = config.databaseUrl ? await createPgBackend() : createFileBackend();
+      console.log(`[store] saqlash: ${backend.name}`);
+      if (config.isServerless && !config.databaseUrl) {
+        console.warn("[store] DIQQAT: Vercel'da DATABASE_URL yo'q, sozlamalar saqlanib qolmaydi. Neon Postgres ulang.");
+      }
+      if (!(await backend.get('settings'))) await backend.set('settings', DEFAULT_SETTINGS);
+    })().catch((e) => {
+      initPromise = undefined;
+      throw e;
+    });
+  }
+  return initPromise;
+}
+
+export const kvGet = (key) => backend.get(key);
+export const kvSet = (key, value) => backend.set(key, value);
+export const storeName = () => backend?.name;
+
+/** Navbatdagi raqamni qaytaradi (izoh javoblarini aylantirish uchun) */
+export async function nextCounter(key) {
+  const n = Number((await backend.get(key)) || 0);
+  await backend.set(key, n + 1);
+  return n;
 }
 
 export async function getSettings() {

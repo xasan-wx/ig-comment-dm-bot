@@ -1,11 +1,22 @@
+import crypto from 'node:crypto';
 import { config, isValidLink } from './config.js';
-import { getSettings, saveSettings, getStats, getLogs } from './store.js';
+import { getSettings, saveSettings, getStats, getLogs, kvGet, kvSet } from './store.js';
 import * as ig from './instagram.js';
 import { setNotifier } from './notify.js';
 
-const API = () => `https://api.telegram.org/bot${config.telegramToken}`;
-const awaiting = new Map(); // chatId -> maydon nomi
-let mediaCache = [];
+const API = () => `${config.telegramApiBase}/bot${config.telegramToken}`;
+
+// Foydalanuvchi qaysi maydonni yozayotganini bazada saqlaymiz (serverless'da xotira saqlanmaydi)
+const awaiting = {
+  get: async (chatId) => (await kvGet(`awaiting:${chatId}`)) || null,
+  set: (chatId, field) => kvSet(`awaiting:${chatId}`, field),
+  delete: (chatId) => kvSet(`awaiting:${chatId}`, null),
+};
+
+/** Telegram webhook so'rovlarini tekshirish uchun maxfiy kalit (tokendan hosil qilinadi) */
+export function telegramSecret() {
+  return crypto.createHash('sha256').update('tg-webhook:' + config.telegramToken).digest('hex').slice(0, 48);
+}
 
 async function tg(method, payload = {}) {
   const res = await fetch(`${API()}/${method}`, {
@@ -105,7 +116,7 @@ async function showMedia(chatId, messageId) {
     [{ text: s.mediaMode === 'all' ? '✅ Barcha postlar' : '⬜ Barcha postlar', callback_data: 'mmode:all' }],
   ];
   try {
-    mediaCache = await ig.listMedia(10);
+    const mediaCache = await ig.listMedia(10);
     text += "\nYoki pastdan aniq postlarni belgilang (oxirgi 10 ta). Belgilansa, faqat o'sha postlarda ishlaydi.";
     mediaCache.forEach((m, i) => {
       const on = s.mediaMode === 'selected' && s.mediaIds.includes(m.id);
@@ -129,7 +140,7 @@ async function onCallback(q) {
   const s = await getSettings();
 
   if (data === 'menu') {
-    awaiting.delete(chatId);
+    await awaiting.delete(chatId);
     return showMenu(chatId, mid);
   }
   if (data.startsWith('toggle:')) {
@@ -141,7 +152,7 @@ async function onCallback(q) {
   }
   if (data.startsWith('edit:')) {
     const f = data.slice(5);
-    awaiting.set(chatId, f);
+    await awaiting.set(chatId, f);
     return tg('sendMessage', {
       chat_id: chatId,
       text: PROMPTS[f] + '\n\nBekor qilish: /cancel',
@@ -219,16 +230,16 @@ async function onText(msg) {
   const text = (msg.text || '').trim();
 
   if (text === '/start' || text === '/menu') {
-    awaiting.delete(chatId);
+    await awaiting.delete(chatId);
     return showMenu(chatId);
   }
   if (text === '/cancel') {
-    awaiting.delete(chatId);
+    await awaiting.delete(chatId);
     return tg('sendMessage', { chat_id: chatId, text: 'Bekor qilindi.' }).then(() => showMenu(chatId));
   }
   if (text === '/help') return tg('sendMessage', { chat_id: chatId, text: HELP, parse_mode: 'HTML', disable_web_page_preview: true });
 
-  const field = awaiting.get(chatId);
+  const field = await awaiting.get(chatId);
   if (!field) return tg('sendMessage', { chat_id: chatId, text: 'Menyu: /menu   Yordam: /help' });
 
   let patch;
@@ -239,7 +250,7 @@ async function onText(msg) {
     patch = { link: text };
   } else patch = { [field]: text };
 
-  awaiting.delete(chatId);
+  await awaiting.delete(chatId);
   await saveSettings(patch);
   await tg('sendMessage', { chat_id: chatId, text: '✅ Saqlandi' });
   return showMenu(chatId);
@@ -258,7 +269,7 @@ Buyruqlar: /menu, /cancel, /help
 
 <b>Development rejimi:</b> Meta ilovasi "Development" rejimida bo'lsa, faqat ilovada roli bor akkauntlar (Tester) izohlari bilan ishlaydi. Hamma uchun ishlashi uchun ilovani Live qilish va App Review'dan o'tish kerak (README'da yozilgan).`;
 
-async function onUpdate(u) {
+export async function handleTelegramUpdate(u) {
   const from = u.message?.from || u.callback_query?.from;
   const chatId = u.message?.chat?.id || u.callback_query?.message?.chat?.id;
   if (!from || !chatId) return;
@@ -278,25 +289,44 @@ async function onUpdate(u) {
   if (u.message?.text) return onText(u.message);
 }
 
+const COMMANDS = [
+  { command: 'menu', description: 'Sozlamalar' },
+  { command: 'help', description: 'Yordam' },
+  { command: 'cancel', description: 'Bekor qilish' },
+];
+
+/** Egasiga xabarnoma yuborishni ulash (ikkala rejimda ham) */
+export function initTelegramNotifier() {
+  if (config.telegramToken && config.ownerTelegramId) {
+    setNotifier((text) => tg('sendMessage', { chat_id: config.ownerTelegramId, text, disable_web_page_preview: true }));
+  }
+}
+
+/** Webhook rejimi (Vercel): Telegram'ga bizning manzilni aytish */
+export async function setTelegramWebhook(url) {
+  if (!config.telegramToken) throw new Error("TELEGRAM_BOT_TOKEN qo'yilmagan");
+  await tg('setWebhook', {
+    url,
+    secret_token: telegramSecret(),
+    allowed_updates: ['message', 'callback_query'],
+    drop_pending_updates: true,
+  });
+  await tg('setMyCommands', { commands: COMMANDS });
+  const me = await tg('getMe');
+  return { username: me.username, url };
+}
+
+/** Polling rejimi (Railway / lokal) */
 export function startTelegram() {
   if (!config.telegramToken) {
-    console.warn('[telegram] TELEGRAM_BOT_TOKEN yo\'q, Telegram bot ishga tushmadi');
+    console.warn("[telegram] TELEGRAM_BOT_TOKEN yo'q, Telegram bot ishga tushmadi");
     return;
-  }
-  if (config.ownerTelegramId) {
-    setNotifier((text) => tg('sendMessage', { chat_id: config.ownerTelegramId, text, disable_web_page_preview: true }));
   }
   let offset = 0;
   const loop = async () => {
     try {
       await tg('deleteWebhook', { drop_pending_updates: false });
-      await tg('setMyCommands', {
-        commands: [
-          { command: 'menu', description: 'Sozlamalar' },
-          { command: 'help', description: 'Yordam' },
-          { command: 'cancel', description: 'Bekor qilish' },
-        ],
-      });
+      await tg('setMyCommands', { commands: COMMANDS });
       const me = await tg('getMe');
       console.log(`[telegram] @${me.username} ishga tushdi (polling)`);
     } catch (e) {
@@ -307,7 +337,7 @@ export function startTelegram() {
         const updates = await tg('getUpdates', { offset, timeout: 30, allowed_updates: ['message', 'callback_query'] });
         for (const u of updates || []) {
           offset = u.update_id + 1;
-          onUpdate(u).catch((e) => console.error('[telegram] update xatosi:', e.message));
+          handleTelegramUpdate(u).catch((e) => console.error('[telegram] update xatosi:', e.message));
         }
       } catch (e) {
         console.error('[telegram] polling xatosi:', e.message);

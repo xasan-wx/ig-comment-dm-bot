@@ -19,7 +19,7 @@ function toast(t) {
   const el = $('#toast');
   el.textContent = t;
   el.classList.add('show');
-  setTimeout(() => el.classList.remove('show'), 2200);
+  setTimeout(() => el.classList.remove('show'), 4500);
 }
 
 function radio(name, value) {
@@ -123,6 +123,7 @@ async function loadStatus() {
       pill(st.verifyToken, 'Webhook token'),
       pill(st.telegram && st.owner, 'Telegram bot'),
       pill(st.appSecret, 'App secret'),
+      pill(!st.serverless || st.database, 'Baza: ' + (st.database ? 'Postgres' : 'JSON fayl')),
     ].join('');
     const s = st.stats || {};
     const box = (n, t) => `<div class="stat"><b>${n || 0}</b><span>${t}</span></div>`;
@@ -206,6 +207,18 @@ $('#logoutBtn').onclick = async () => {
   location.reload();
 };
 $('#saveBtn').onclick = save;
+$('#setupBtn').onclick = async () => {
+  try {
+    const r = await api('/api/setup', { method: 'POST' });
+    const parts = [];
+    parts.push(r.instagram?.ok ? '✅ Instagram obuna' : '❌ Instagram: ' + (r.instagram?.error || ''));
+    if (r.telegram) parts.push(r.telegram.ok ? '✅ Telegram @' + r.telegram.username : '❌ Telegram: ' + r.telegram.error);
+    toast(parts.join(' · '));
+    loadStatus();
+  } catch (e) {
+    toast('❌ ' + e.message);
+  }
+};
 document.addEventListener('input', (e) => {
   if (e.target.closest('#app') && e.target.id !== 'password') markDirty();
 });

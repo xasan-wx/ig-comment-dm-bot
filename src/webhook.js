@@ -1,17 +1,15 @@
 import crypto from 'node:crypto';
 import { config, isValidLink } from './config.js';
 import * as ig from './instagram.js';
-import { getSettings, markProcessed, addLog, bumpStat, setPending, takePending } from './store.js';
+import { getSettings, markProcessed, addLog, bumpStat, setPending, takePending, nextCounter } from './store.js';
 import { notifyOwner } from './notify.js';
 
 export const LINK_PAYLOAD = 'SEND_LINK';
 
-let replyIndex = 0;
-function nextReply(replies) {
+async function nextReply(replies) {
   if (!replies.length) return null;
-  const r = replies[replyIndex % replies.length];
-  replyIndex += 1;
-  return r;
+  const i = await nextCounter('replyIndex');
+  return replies[i % replies.length];
 }
 
 export function matchesKeyword(text, settings) {
@@ -48,27 +46,31 @@ export function handleVerify(req, res) {
   return res.sendStatus(403);
 }
 
-/** POST /webhook */
-export function handleEvent(req, res) {
+/** POST /webhook
+ * Serverless (Vercel) muhitda javob qaytgach funksiya to'xtatiladi,
+ * shuning uchun avval ishlov beramiz, keyin 200 qaytaramiz. */
+export async function handleEvent(req, res) {
   if (!verifySignature(req)) {
-    console.warn('[webhook] imzo noto\'g\'ri, rad etildi');
+    console.warn("[webhook] imzo noto'g'ri, rad etildi");
     return res.sendStatus(401);
   }
-  // Meta tez javob kutadi — avval 200, keyin ishlov
-  res.sendStatus(200);
   const body = req.body || {};
-  if (body.object !== 'instagram') return;
-  for (const entry of body.entry || []) {
-    const ownerId = String(entry.id || '');
-    for (const change of entry.changes || []) {
-      if (change.field === 'comments' || change.field === 'live_comments') {
-        processComment(change.value || {}, ownerId).catch((e) => console.error('[comment]', e));
+  const jobs = [];
+  if (body.object === 'instagram') {
+    for (const entry of body.entry || []) {
+      const ownerId = String(entry.id || '');
+      for (const change of entry.changes || []) {
+        if (change.field === 'comments' || change.field === 'live_comments') {
+          jobs.push(processComment(change.value || {}, ownerId).catch((e) => console.error('[comment]', e)));
+        }
+      }
+      for (const m of entry.messaging || []) {
+        jobs.push(processMessaging(m, ownerId).catch((e) => console.error('[messaging]', e)));
       }
     }
-    for (const m of entry.messaging || []) {
-      processMessaging(m, ownerId).catch((e) => console.error('[messaging]', e));
-    }
   }
+  await Promise.all(jobs);
+  res.sendStatus(200);
 }
 
 async function processComment(value, ownerId) {
@@ -94,7 +96,7 @@ async function processComment(value, ownerId) {
   const log = { type: 'comment', commentId, mediaId, user: who, text, steps: [] };
 
   // 1) Izohga ochiq javob
-  const reply = nextReply(settings.replies);
+  const reply = await nextReply(settings.replies);
   if (reply) {
     try {
       await ig.replyToComment(commentId, reply);
