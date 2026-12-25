@@ -34,6 +34,7 @@ async function main() {
   );
 
   app.get('/health', (_req, res) => res.json({ ok: true }));
+  app.get('/privacy', (_req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'privacy.html')));
 
   // ---- Meta webhook ----
   app.get('/webhook', handleVerify);

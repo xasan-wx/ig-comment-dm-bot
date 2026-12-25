@@ -18,7 +18,7 @@ Telegram faqat boshqaruv uchun, Instagram foydalanuvchilariga Telegram'dan hech 
 
 | Fayl | Vazifasi |
 |---|---|
-| `src/index.js` | Express server: `/webhook`, panel API, sayt |
+| `src/index.js` | Express server: `/webhook`, `/privacy`, panel API, sayt |
 | `src/webhook.js` | Instagram izoh va postback'larni qayta ishlash |
 | `src/instagram.js` | Instagram Graph API (graph.instagram.com) chaqiruvlari |
 | `src/telegram.js` | Telegram boshqaruv boti (long polling) |
@@ -68,19 +68,19 @@ Token'da quyidagi ruxsatlar bo'lishi kerak: `instagram_business_basic`, `instagr
 
 ---
 
-## 3. Muhim: Development rejimi va Live
+## 3. Ilovani Publish qilish (Live)
 
-Meta hujjatlariga ko'ra:
-- Webhook xabarlari kelishi uchun ilova **Live** rejimda bo'lishi kerak.
-- `comments` webhook'i uchun **Advanced Access** kerak (bu App Review orqali beriladi).
-- Instagram akkauntingiz **ommaviy (public)** bo'lishi kerak.
+Meta hujjatiga ko'ra webhook xabarlari kelishi uchun ilova **Live** bo'lishi kerak, Instagram akkauntingiz esa **ommaviy (public)** bo'lishi kerak.
 
-Ya'ni ilova "Development" rejimida tursa, izohlar kelmasligi yoki faqat ilovada roli bor (Instagram Tester) akkauntlar uchun kelishi mumkin. Avval o'zingizning boshqa akkauntingizni **App roles → Roles → Instagram Testers** ga qo'shib sinab ko'ring.
+Ilovangizning Meta sahifasida "Complete App Review" qadami faqat o'z Instagram biznes akkauntingiz uchun bot qilayotgan dasturchi uchun o'tkazib yuborilishi mumkinligi yozilgan. Publish sahifasi esa faqat Privacy policy URL so'raydi. Shuning uchun:
 
-Hamma uchun ishlashi uchun:
-1. App settings → Basic: Privacy Policy URL, ikonka, kategoriya to'ldiriladi.
-2. **App Review** → `instagram_business_manage_comments` va `instagram_business_manage_messages` uchun Advanced Access so'raladi (screencast video bilan: bot nima qilishini ko'rsatib).
-3. Tasdiqlangach ilovani **Live** qilasiz.
+1. Railway'da deploy tugagach, brauzerda `https://xxxx.up.railway.app/privacy` ni ochib tekshiring (bot shu sahifani o'zi beradi).
+2. Meta → **App settings → Basic → Privacy policy URL** ga `https://xxxx.up.railway.app/privacy` ni yozing va saqlang.
+3. **Publish** tugmasini o'zingiz bosing.
+
+Agar Publish'dan keyin ham boshqa odamlarning izohlari kelmasa, Meta `comments` uchun **Advanced Access** talab qilayotgan bo'lishi mumkin. Unda **App Review** orqali `instagram_business_manage_comments` va `instagram_business_manage_messages` uchun Advanced Access so'raladi (bot nima qilishini ko'rsatadigan screencast video bilan).
+
+Sinash uchun o'zingizning boshqa akkauntingizni **App roles → Roles → Instagram Testers** ga qo'shib, postga `+` yozib ko'rishingiz mumkin.
 
 Instagram cheklovlari: bitta izohga direktga faqat **1 ta** xabar (private reply) yuborish mumkin va u izohdan keyin **7 kun** ichida bo'lishi kerak. Odam tugmani bosgandan yoki javob yozgandan keyin 24 soat ichida yana xabar yuborish mumkin, shu sababli 2 bosqichli usul ishlaydi.
 
