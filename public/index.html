@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Davrix DM Bot — panel</title>
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<div id="login" class="login hidden">
+  <form id="loginForm" class="card login-card">
+    <div class="logo">💬</div>
+    <h1>Davrix DM Bot</h1>
+    <p class="muted">Panelga kirish</p>
+    <input type="password" id="password" placeholder="Parol" autocomplete="current-password" required />
+    <button class="btn primary" type="submit">Kirish</button>
+    <p id="loginError" class="error"></p>
+  </form>
+</div>
+
+<div id="app" class="hidden">
+  <header class="topbar">
+    <div class="brand"><span class="logo-sm">💬</span> Davrix DM Bot <span class="muted">· Izohga DM avtomatika</span></div>
+    <div class="top-actions">
+      <label class="switch" title="Botni yoqish / o'chirish">
+        <input type="checkbox" id="enabled" />
+        <span class="slider"></span>
+        <span id="enabledLabel">Yoqilgan</span>
+      </label>
+      <button class="btn primary" id="saveBtn">Saqlash</button>
+      <button class="btn ghost" id="logoutBtn">Chiqish</button>
+    </div>
+  </header>
+
+  <div id="statusBar" class="status-bar"></div>
+
+  <main class="layout">
+    <section class="editor">
+      <div class="card step">
+        <div class="step-head"><span class="num">1</span><div><h3>Qaysi postlarda?</h3><p class="muted">Bot qaysi post yoki reels izohlarini kuzatsin</p></div></div>
+        <div class="seg">
+          <label><input type="radio" name="mediaMode" value="all" /> Barcha postlar</label>
+          <label><input type="radio" name="mediaMode" value="selected" /> Aniq postlar</label>
+        </div>
+        <div id="mediaGrid" class="media-grid hidden"></div>
+      </div>
+
+      <div class="card step">
+        <div class="step-head"><span class="num">2</span><div><h3>Keyword</h3><p class="muted">Izohda shu so'z bo'lsa bot ishlaydi. Bir nechta bo'lsa vergul bilan</p></div></div>
+        <input id="keywords" placeholder="+, link" />
+        <div class="seg">
+          <label><input type="radio" name="matchMode" value="exact" /> Izoh aynan shu so'z</label>
+          <label><input type="radio" name="matchMode" value="contains" /> Izoh ichida bo'lsa</label>
+        </div>
+      </div>
+
+      <div class="card step">
+        <div class="step-head"><span class="num">3</span><div><h3>Izohga ochiq javob</h3><p class="muted">3 ta variant navbat bilan ishlatiladi (bo'sh qoldirilsa javob yozilmaydi)</p></div></div>
+        <input class="reply" data-i="0" placeholder="1-javob" />
+        <input class="reply" data-i="1" placeholder="2-javob" />
+        <input class="reply" data-i="2" placeholder="3-javob" />
+      </div>
+
+      <div class="card step">
+        <div class="step-head"><span class="num">4</span><div><h3>Direktga xabar</h3><p class="muted">Izoh yozgan odamga yuboriladi</p></div></div>
+        <div class="seg">
+          <label><input type="radio" name="flow" value="two_step" /> 2 bosqich: tugma → havola</label>
+          <label><input type="radio" name="flow" value="one_step" /> 1 bosqich: birdan havola</label>
+        </div>
+        <div id="openingBlock">
+          <label class="lbl">1-xabar matni</label>
+          <textarea id="openingText" rows="3" maxlength="640"></textarea>
+          <label class="lbl">1-xabar tugmasi</label>
+          <input id="openingButton" maxlength="20" />
+        </div>
+      </div>
+
+      <div class="card step">
+        <div class="step-head"><span class="num">5</span><div><h3>Havola xabari</h3><p class="muted">Tugma bosilgach (yoki 1 bosqichda darhol) keladi</p></div></div>
+        <label class="lbl">Matn</label>
+        <textarea id="linkText" rows="2" maxlength="640"></textarea>
+        <label class="lbl">Tugma yozuvi</label>
+        <input id="linkButton" maxlength="20" />
+        <label class="lbl">Havola</label>
+        <input id="link" placeholder="https://t.me/kanalingiz" />
+      </div>
+
+      <div class="card step">
+        <div class="step-head"><span class="num">6</span><div><h3>Telegram xabarnoma</h3><p class="muted">Har bir DM haqida Telegram botga xabar kelsin</p></div></div>
+        <label class="check"><input type="checkbox" id="notify" /> Xabarnoma yoqilgan</label>
+      </div>
+
+      <div class="card step">
+        <div class="step-head"><span class="num">📊</span><div><h3>Statistika va oxirgi voqealar</h3></div></div>
+        <div id="stats" class="stats"></div>
+        <div id="logs" class="logs"></div>
+      </div>
+    </section>
+
+    <aside class="preview-wrap">
+      <div class="tabs">
+        <button class="tab active" data-tab="comments">Izoh</button>
+        <button class="tab" data-tab="dm">Direkt</button>
+      </div>
+      <div class="phone">
+        <div class="notch"></div>
+        <div class="screen">
+          <div id="pvComments" class="pv">
+            <div class="ig-head"><b>Izohlar</b></div>
+            <div class="ig-post"><div id="pvPostImg" class="post-img">Post</div></div>
+            <div class="cmt">
+              <div class="av">U</div>
+              <div><b>foydalanuvchi</b> <span id="pvKeyword">+</span><div class="meta">hozir · Javob berish</div></div>
+            </div>
+            <div class="cmt reply-cmt">
+              <div class="av me">D</div>
+              <div><b>davrix.w</b> <span id="pvReply"></span><div class="meta">hozir</div></div>
+            </div>
+          </div>
+          <div id="pvDm" class="pv hidden">
+            <div class="ig-head dm-head"><div class="av me">D</div><b>davrix.w</b></div>
+            <div class="chat">
+              <div class="bubble in" id="pvOpening"></div>
+              <div class="btn-card" id="pvOpeningBtnWrap"><span id="pvOpeningBtn"></span></div>
+              <div class="bubble out" id="pvTap">👆 bosildi</div>
+              <div class="bubble in" id="pvLinkText"></div>
+              <div class="btn-card"><span id="pvLinkBtn"></span></div>
+              <div class="link-hint" id="pvLink"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="muted small center">Telefonda taxminan shunday ko'rinadi</p>
+    </aside>
+  </main>
+  <div id="toast" class="toast"></div>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>
